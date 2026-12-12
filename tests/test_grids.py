@@ -231,6 +231,19 @@ class TestSpherical:
         assert values.shape == (5, 5, 5)
         assert values[2, 2, 2] == pytest.approx(0.0)  # centre
 
+    @pytest.mark.parametrize("n_points", [40, 41, 96])
+    def test_map_spherical_puts_every_grid_point_back_in_its_own_cell(self, n_points):
+        """Sampling at the grid's own points must be the same as direct evaluation."""
+        grid = GridND.cube(half_width=10.0, n_points=n_points, ndim=3)
+        r, theta, phi = to_spherical(grid)
+
+        def f(r, theta, phi):
+            return np.exp(-r / 2) * (2.0 + np.cos(theta) + np.sin(theta) * np.cos(phi))
+
+        values = map_spherical(grid, r.flatten(), theta.flatten(), phi.flatten(), f)
+
+        assert np.allclose(values, f(r, theta, phi), rtol=1e-12, atol=0.0)
+
     @pytest.mark.parametrize("ndim", [1, 2, 4])
     def test_requires_3d(self, ndim):
         grid = GridND.uniform([(-1.0, 1.0)] * ndim, 3)
