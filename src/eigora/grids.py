@@ -306,8 +306,8 @@ def map_spherical(
     """
     Sample f(r, theta, phi) and bin the values onto a 3D Cartesian grid.
 
-    Each spherical point is assigned to the grid cell containing it; cells no
-    point falls into keep the value 0.
+    Each spherical point is assigned to the nearest grid point; grid points
+    that none is nearest to keep the value 0.
 
     Parameters
     ----------
@@ -326,7 +326,10 @@ def map_spherical(
     indices = []
     for coord, axis in zip((x, y, z), grid.axes):
         scaled = (coord - axis.min) / axis.length * (axis.n_points - 1)
-        indices.append(scaled.astype(int))
+        # Nearest point, not floor: the round trip through spherical coordinates
+        # leaves 4.9999999 where 5 was meant, and truncating that moves the
+        # value one cell over and leaves a hole behind.
+        indices.append(np.rint(scaled).astype(int))
 
     xi, yi, zi = indices
     inside = (
