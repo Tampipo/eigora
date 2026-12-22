@@ -11,7 +11,7 @@ Physics simulation library for the [Eigora](https://eigora.tampipo.fr) platform.
 
 Small enough to read end to end, which is the point — it exists to be understood, not to be complete. Pure Python, no web dependencies.
 
-> **Units:** atomic units throughout (ℏ = m = 1).
+> **Units:** atomic units (ℏ = m = 1) for quantum mechanics, c = ε₀ = µ₀ = 1 for electromagnetism.
 
 ---
 
@@ -69,6 +69,24 @@ evolve(system, np.array([1.0, 0.0]), times).expectation(SZ)   # cos(omega t)
 
 ---
 
+## Electromagnetism
+
+A wave at one frequency is a single complex array, so its motion comes for free. Known on one plane, it is known everywhere after: exactly, or in the Fresnel and Fraunhofer approximations.
+
+```python
+import numpy as np
+from eigora import GridND
+from eigora.em import Slit, plane_wave, propagate
+
+screen = GridND.line(-15.0, 15.0, 1001, name="x")
+behind = Slit(width=4.0).transmit(plane_wave(screen, omega=2 * np.pi))   # wavelength = 1
+propagate(behind, 20.0).intensity()                                      # 20 wavelengths further
+```
+
+📖 **[Electromagnetism →](docs/electromagnetism.md)**
+
+---
+
 ## Structure
 
 ```
@@ -82,6 +100,8 @@ src/eigora/
     potentials/  spectra/  solvers/  states/  evolution/
     observables.py  scattering.py  system.py
     discrete/             # finite-dimensional Hilbert spaces
+  em/
+    fields.py  propagation.py  apertures.py
 ```
 
 Each sub-package re-exports its public names, so `from eigora.qm.potentials import HarmonicWell` and `from eigora.qm.discrete import Hamiltonian` work without reaching into the concrete module.
