@@ -106,6 +106,17 @@ def plane_wave(
     return Field(wave, grid, omega)
 
 
+def poynting(electric: Field, magnetic: Field) -> NDArray[np.float64]:
+    """
+    Power that crosses a unit area, as a vector: time average of E x B.
+
+    Its x, y and z components come first, as those of the two fields.
+    """
+    if electric.grid != magnetic.grid:
+        raise ValueError("E and B must be sampled on the same grid")
+    return 0.5 * np.cross(electric.values, magnetic.values.conj(), axis=0).real
+
+
 def space_coordinates(grid: GridND) -> tuple[ArrayLike, ArrayLike, ArrayLike]:
     """x, y and z on the grid; an axis the grid does not have is at 0."""
     if not set(grid.names) <= {"x", "y", "z"}:
@@ -114,4 +125,4 @@ def space_coordinates(grid: GridND) -> tuple[ArrayLike, ArrayLike, ArrayLike]:
     return tuple(named.get(name, 0.0) for name in ("x", "y", "z"))
 
 
-__all__ = ["Field", "plane_wave"]
+__all__ = ["Field", "plane_wave", "poynting"]

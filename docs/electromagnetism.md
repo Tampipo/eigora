@@ -103,6 +103,30 @@ np.exp(-np.sqrt(alpha**2 - omega**2) * 0.5)              # 0.03 left after half 
 
 ---
 
+## Electric and magnetic fields
+
+Given a polarised wave, `propagate` returns the **E** that obeys Maxwell's equations. It uses E_x and E_y on the plane; div **E** = 0 gives E_z. `magnetic_field` takes the same arguments and returns **B**.
+
+| Function | Returns |
+|---|---|
+| `propagate(field, distance)` | **E**, exact |
+| `magnetic_field(field, distance)` | **B**, exact, from the same E_x and E_y |
+| `poynting(electric, magnetic)` | the energy flux, time average of **E** × **B** |
+
+```python
+from eigora.em import magnetic_field, poynting
+
+across = Slit(width=1.0).transmit(plane_wave(screen, omega, polarisation=(1, 0, 0)))
+E, B = propagate(across, 2.0), magnetic_field(across, 2.0)
+
+np.abs(E.values).max(axis=1)                             # [0.69, 0.00, 0.21]: E now has a part along z
+poynting(E, B)[2].sum() * screen.dx                      # 0.49: power through this plane, per unit length of slit
+```
+
+The field in the opening is taken equal to the incoming one, and E_x and E_y vanish on the rest of the screen, as on a perfect conductor. `fresnel` and `fraunhofer` follow each component on its own: E_z is then only meaningful close to the z axis, where it is small.
+
+---
+
 ## Slits
 
 | Class | Description | Key parameters |
@@ -155,5 +179,5 @@ smooth = low_pass.propagate(wave, 4 * f)                 # fine detail removed
 
 Two limits to keep in mind:
 
-- Benches use the Fresnel approximation, for which a thin lens is perfect. They show diffraction and blur, not the aberrations of a real lens far from the axis.
+- Benches use the Fresnel approximation, for which a thin lens is perfect and E_z negligible. They show diffraction and blur, not the aberrations of a real lens far from the axis.
 - The grid must follow the phase of the lens, which turns faster away from the axis. `Lens` says so when the samples are too far apart.

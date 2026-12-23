@@ -143,7 +143,7 @@ def test_an_axis_of_distances_gives_the_map_behind_the_plane():
     np.testing.assert_allclose(behind.values[:, 2], propagate(start, 5.0).values)
 
 
-def test_each_component_of_a_vector_wave_propagates_on_its_own():
+def test_e_x_and_e_y_propagate_on_their_own():
     a, b = beam(2.0), beam(3.0)
     vector = Field(np.stack([a.values, b.values, 0 * a.values]), SCREEN, K)
     after = propagate(vector, 7.0).values
