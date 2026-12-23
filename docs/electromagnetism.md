@@ -235,3 +235,41 @@ The two approximations are independent, L being the size of the source:
 The dipole approximation does not improve with distance. For a straight wire with a uniform current, the field is wrong by 0.5% at L = λ/10 and by 12% at L = λ/2.
 
 The time taken grows as the number of elements times the number of points. For a wave known on a plane, `propagate` is much faster.
+
+---
+
+## Scattering
+
+An object much smaller than the wavelength becomes a dipole **p** = α**E** when light reaches it, and the scattered wave is what it sends. `scatter` returns these induced dipoles as a `Currents`, so the fields and the far field are those of any source.
+
+| Function | Description |
+|---|---|
+| `scatter(positions, polarisability, omega, direction, polarisation)` | dipoles induced by a plane wave in any number of objects |
+| `bound_electron(omega, resonance, damping, strength)` | polarisability α(ω) of an electron held by a spring, strength = q²/ε₀m |
+
+```python
+from eigora.em import bound_electron, scatter
+
+drop = scatter([(0, 0, 0)], 0.01, omega)                 # light along z, E along x
+total = plane_wave(region, omega, polarisation=(1, 0, 0)) + drop.fields(region)[0]
+
+np.sum(np.abs(drop.far_field((0, 0, 1))) ** 2)           # 0.00099: differential cross section, straight ahead
+np.sum(np.abs(drop.far_field((1, 0, 0))) ** 2)           # 0.0: nothing along E
+```
+
+The electron has three regimes: ω⁴ far below resonance (Rayleigh, the blue sky), constant far above (Thomson, X rays), and a peak limited by the damping in between.
+
+With many objects, the waves they send interfere, and the far field is the Fourier transform of their positions at **q** = **k**_d − **k**_i. A crystal gives sharp Bragg peaks, a disordered cloud does not:
+
+```python
+cell = GridND.cube(1.25 * 2.5, 6)                        # 6 × 6 × 6 atoms, 1.25 wavelength apart
+crystal = np.stack([c.ravel() for c in cell.coordinates()], axis=1)
+s, c = 0.4, np.sqrt(0.84)                                # Bragg: 2 × 1.25 × s = 1 wavelength
+peak = scatter(crystal, 0.01, omega, (-s, 0, c), (0, 1, 0)).far_field((s, 0, c))
+np.linalg.norm(peak) / np.linalg.norm(drop.far_field((0, 0, 1)))   # 216: every atom in phase
+```
+
+Two limits to keep in mind:
+
+- This is single scattering: each object feels the incoming wave only, not what its neighbours scatter.
+- An object cannot scatter more than it receives: |α| stays below 6π/k³, or 0.076 λ³. `scatter` does not check it.

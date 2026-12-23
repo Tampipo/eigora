@@ -12,6 +12,7 @@ from eigora.em.propagation import (
 from eigora.em.apertures import Aperture, Slit, Slits, Stop
 from eigora.em.optics import Image, Lens, OpticalBench
 from eigora.em.sources import Currents, dipole
+from eigora.em.scattering import bound_electron, scatter
 
 __all__ = [
     "Field",
@@ -31,4 +32,6 @@ __all__ = [
     "Image",
     "Currents",
     "dipole",
+    "bound_electron",
+    "scatter",
 ]

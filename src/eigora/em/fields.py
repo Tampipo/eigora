@@ -95,15 +95,22 @@ def plane_wave(
     The magnetic field is the same wave, with polarisation
     `np.cross(direction, polarisation)`.
     """
-    if not np.isclose(np.linalg.norm(direction), 1):
-        raise ValueError(f"direction must have length 1, got {direction}")
+    check_wave(direction, polarisation)
     path = sum(u * r for u, r in zip(direction, space_coordinates(grid), strict=True))
     wave = np.exp(1j * omega * path) * np.ones(grid.shape)
     if polarisation is not None:
-        if abs(np.dot(direction, polarisation)) > 1e-6 * np.linalg.norm(polarisation):
-            raise ValueError(f"polarisation {polarisation} must be perpendicular to the direction {direction}")
         wave = np.multiply.outer(polarisation, wave)
     return Field(wave, grid, omega)
+
+
+def check_wave(direction: ArrayLike, polarisation: "ArrayLike | None") -> None:
+    """Refuse a direction and a polarisation that no plane wave can have."""
+    if not np.isclose(np.linalg.norm(direction), 1):
+        raise ValueError(f"direction must have length 1, got {direction}")
+    if polarisation is None:
+        return
+    if abs(np.dot(direction, polarisation)) > 1e-6 * np.linalg.norm(polarisation):
+        raise ValueError(f"polarisation {polarisation} must be perpendicular to the direction {direction}")
 
 
 def poynting(electric: Field, magnetic: Field) -> NDArray[np.float64]:
