@@ -42,7 +42,7 @@ def test_a_lens_takes_the_fourier_transform_from_one_focal_plane_to_the_other(op
 
 
 def test_a_tilted_wave_is_focused_off_the_axis():
-    tilted = Slit(100.0).transmit(plane_wave(SCREEN, K, angle=np.arcsin(0.1)))
+    tilted = Slit(100.0).transmit(plane_wave(SCREEN, K, (0.1, 0, np.sqrt(0.99))))
     focus = fresnel(Lens(FOCAL).transmit(tilted), FOCAL).intensity()
     assert X[focus.argmax()] == pytest.approx(0.1 * FOCAL, abs=SCREEN.dx)
 

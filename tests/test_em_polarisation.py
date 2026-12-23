@@ -4,16 +4,17 @@
 import numpy as np
 import pytest
 
-from eigora.em import LEFT, RIGHT, plane_wave
+from eigora.em import plane_wave
 from eigora.grids import GridND
 
 OMEGA = 2 * np.pi
 BOX = GridND.cube(0.1, 21, ndim=3, names=["x", "y", "z"])
-ANGLE, AZIMUTH = 0.6, 1.1
-DIRECTION = np.array(
-    [np.sin(ANGLE) * np.cos(AZIMUTH), np.sin(ANGLE) * np.sin(AZIMUTH), np.cos(ANGLE)]
-)
-ELLIPTIC = (0.8, 0.3 - 0.5j)
+DIRECTION = np.array([0.36, 0.48, 0.8])
+# Two unit vectors perpendicular to it, such that FIRST x SECOND = DIRECTION.
+FIRST, SECOND = np.array([0.48, 0.64, -0.6]), np.array([-0.8, 0.6, 0.0])
+# Of a wave along z.
+LEFT, RIGHT = np.array([1, 1j, 0]) / np.sqrt(2), np.array([1, -1j, 0]) / np.sqrt(2)
+ELLIPTIC = 0.8 * FIRST + (0.3 - 0.5j) * SECOND
 
 
 # -- one wave ----------------------------------------------------------------
@@ -21,34 +22,49 @@ ELLIPTIC = (0.8, 0.3 - 0.5j)
 
 def test_a_wave_advances_along_its_direction():
     along = sum(u * r for u, r in zip(DIRECTION, BOX.coordinates()))
-    wave = plane_wave(BOX, OMEGA, ANGLE, AZIMUTH)
+    wave = plane_wave(BOX, OMEGA, DIRECTION)
     np.testing.assert_allclose(wave.values, np.exp(1j * OMEGA * along))
 
 
-def test_the_electric_field_is_perpendicular_to_the_direction():
-    field = plane_wave(BOX, OMEGA, ANGLE, AZIMUTH, ELLIPTIC)
-    np.testing.assert_allclose(np.tensordot(DIRECTION, field.values, axes=1), 0, atol=1e-14)
+def test_the_polarisation_is_the_electric_field_at_the_origin():
+    centre = plane_wave(BOX, OMEGA, DIRECTION, ELLIPTIC).values[:, 10, 10, 10]
+    np.testing.assert_allclose(centre, ELLIPTIC, atol=1e-12)
 
 
-def test_the_two_amplitudes_share_the_intensity():
-    field = plane_wave(BOX, OMEGA, ANGLE, AZIMUTH, ELLIPTIC)
-    np.testing.assert_allclose(field.intensity(), 0.5 * (0.8**2 + 0.3**2 + 0.5**2))
+@pytest.mark.parametrize("direction", [(0, 0, 1), DIRECTION, (0.6, 0, -0.8)])
+def test_the_electric_field_must_be_perpendicular_to_the_direction(direction):
+    with pytest.raises(ValueError, match="perpendicular"):
+        plane_wave(BOX, OMEGA, direction, (0.1, 1, 1))
+
+
+@pytest.mark.parametrize("direction", [(1, 0, 1), (0, 0, 0)])
+def test_the_direction_must_be_a_unit_vector(direction):
+    # Otherwise direction x E would silently give a wrong magnetic field.
+    with pytest.raises(ValueError, match="length 1"):
+        plane_wave(BOX, OMEGA, direction)
 
 
 @pytest.mark.parametrize(
-    "polarisation, turn", [((0.6, 0.8), 0.0), (LEFT, 0.5), (RIGHT, -0.5)], ids=["linear", "left", "right"]
+    "direction, polarisation, turn",
+    [
+        ((0, 0, 1), (0.6, 0.8, 0), 0.0),
+        ((0, 0, 1), LEFT, 0.5),
+        ((0, 0, 1), RIGHT, -0.5),
+        (DIRECTION, (FIRST + 1j * SECOND) / np.sqrt(2), 0.5),
+    ],
+    ids=["linear", "left", "right", "left tilted"],
 )
-def test_left_turns_counterclockwise_for_who_receives_the_light(polarisation, turn):
+def test_left_turns_counterclockwise_for_who_receives_the_light(direction, polarisation, turn):
     # Light comes towards the observer, so counterclockwise is positive around its direction.
-    field = plane_wave(BOX, OMEGA, ANGLE, AZIMUTH, polarisation)
+    field = plane_wave(BOX, OMEGA, direction, polarisation)
     now, later = field.at(0.0), field.at(field.period / 4)
-    turned = np.tensordot(DIRECTION, np.cross(now, later, axis=0), axes=1)
+    turned = np.tensordot(direction, np.cross(now, later, axis=0), axes=1)
     np.testing.assert_allclose(turned, turn, atol=1e-12)
 
 
 @pytest.mark.parametrize("polarisation", [LEFT, RIGHT])
 def test_a_circular_field_keeps_its_length(polarisation):
-    field = plane_wave(BOX, OMEGA, ANGLE, AZIMUTH, polarisation)
+    field = plane_wave(BOX, OMEGA, polarisation=polarisation)
     np.testing.assert_allclose(np.sum(field.at(0.17) ** 2, axis=0), 0.5)
 
 
@@ -56,9 +72,10 @@ def test_a_circular_field_keeps_its_length(polarisation):
 
 
 def test_a_sum_of_waves_obeys_maxwell_equations():
-    waves = [(0.0, 0.0, LEFT), (ANGLE, AZIMUTH, ELLIPTIC), (1.2, -2.0, (0.4j, 1.0))]
-    electric = [plane_wave(BOX, OMEGA, *wave) for wave in waves]
-    magnetic = [plane_wave(BOX, OMEGA, angle, azimuth, (-b, a)) for angle, azimuth, (a, b) in waves]
+    # The last one goes backwards.
+    waves = [((0, 0, 1), LEFT), (DIRECTION, ELLIPTIC), ((-0.6, 0, -0.8), (0.8j, 1, -0.6j))]
+    electric = [plane_wave(BOX, OMEGA, u, e) for u, e in waves]
+    magnetic = [plane_wave(BOX, OMEGA, u, np.cross(u, e)) for u, e in waves]
     e = sum(electric[1:], electric[0]).values
     b = sum(magnetic[1:], magnetic[0]).values
 
@@ -79,15 +96,18 @@ def test_a_sum_of_waves_obeys_maxwell_equations():
 
 def test_left_and_right_add_up_to_a_linear_wave():
     total = plane_wave(BOX, OMEGA, polarisation=LEFT) + plane_wave(BOX, OMEGA, polarisation=RIGHT)
-    linear = plane_wave(BOX, OMEGA, polarisation=(np.sqrt(2), 0))
+    linear = plane_wave(BOX, OMEGA, polarisation=(np.sqrt(2), 0, 0))
     np.testing.assert_allclose(total.values, linear.values, atol=1e-14)
 
 
-@pytest.mark.parametrize("polarisation, contrast", [((0, 1), 1.0), ((1, 0), 0.0)])
-def test_perpendicular_fields_make_no_fringes(polarisation, contrast):
-    # Two waves at right angles: their fields are parallel along y, perpendicular in the plane.
+@pytest.mark.parametrize(
+    "fields, contrast", [([(0, 1, 0), (0, 1, 0)], 1.0), ([(1, 0, -1), (1, 0, 1)], 0.0)], ids=["parallel", "perpendicular"]
+)
+def test_perpendicular_fields_make_no_fringes(fields, contrast):
+    # Two waves at right angles to each other.
+    directions = np.array([(1, 0, 1), (-1, 0, 1)]) / np.sqrt(2)
     screen = GridND.line(-1.0, 1.0, 2001, name="x")
-    pair = [plane_wave(screen, OMEGA, angle, polarisation=polarisation) for angle in (np.pi / 4, -np.pi / 4)]
+    pair = [plane_wave(screen, OMEGA, u, e) for u, e in zip(directions, fields)]
     intensity = (pair[0] + pair[1]).intensity()
     measured = (intensity.max() - intensity.min()) / (intensity.max() + intensity.min())
     assert measured == pytest.approx(contrast, abs=1e-4)

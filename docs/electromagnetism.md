@@ -32,41 +32,37 @@ A grid's axis names say which coordinates it covers. Any of x, y, z it leaves ou
 
 ## Plane waves and polarisation
 
-A plane wave goes in any direction **u**, set by `angle`, measured from z, and `azimuth`, the side it leans to: 0 towards x, π/2 towards y.
-
-Light is a vector wave: **E** and **B** are perpendicular to **u** and to each other, with **B** = **u** × **E**. Give `plane_wave` a polarisation (a, b) and its values gain a first axis for the x, y and z components:
-
-**E** = (a **e**₁ + b **e**₂) e^{i**k**·**r**}, where **e**₁ is in the plane of z and **u**, and **e**₂ is perpendicular to z. With no azimuth, **e**₁ = (cos θ, 0, −sin θ) and **e**₂ = **e**_y.
-
-| Polarisation | (a, b) |
-|---|---|
-| Linear | same phase, up to a sign: `(1, 0)`, `(0.6, 0.8)` |
-| Left circular, right circular | `LEFT` = (1, i)/√2, `RIGHT` = (1, −i)/√2 |
-| Elliptic | anything else |
-
-Left means counterclockwise for the observer who receives the light.
+A plane wave travels along a unit vector **u**, z by default. Light is a vector wave: **E** and **B** are perpendicular to **u** and to each other, with **B** = **u** × **E**. Give `plane_wave` a polarisation, the complex vector **E** at the origin, and its values gain a first axis for the x, y and z components.
 
 ```python
-from eigora.em import LEFT
-
+u, e = (0.6, 0, 0.8), (0.8, 1j, -0.6)                    # e must be perpendicular to u
 line = GridND.line(0.0, 3.0, 301, name="z")
-a, b = LEFT
-electric = plane_wave(line, omega, polarisation=(a, b))
-magnetic = plane_wave(line, omega, polarisation=(-b, a))
+
+electric = plane_wave(line, omega, u, e)
+magnetic = plane_wave(line, omega, u, np.cross(u, e))
 
 electric.values.shape                                    # (3, 301)
-np.linalg.norm(electric.at(0.1), axis=0)                 # 0.707 everywhere: E turns, its length stays
+np.linalg.norm(electric.at(0.1), axis=0)                 # 1.0 everywhere: E turns, its length stays
 ```
+
+| Polarisation | Components of **e** along two perpendicular unit vectors |
+|---|---|
+| Linear | same phase, up to a sign: `(1, 0, 0)`, `(0.6, 0.8, 0)` |
+| Circular | same size, a quarter turn apart. Along z: `(1, 1j, 0)` is left, `(1, -1j, 0)` is right |
+| Elliptic | anything else |
+
+Left means counterclockwise for the observer who receives the light. For another direction, take two unit vectors with **e**₁ × **e**₂ = **u**: left is **e**₁ + i**e**₂, right is **e**₁ − i**e**₂.
 
 Waves add with `+`, and their fields interfere only as far as they are parallel. Two waves crossing at a right angle:
 
 ```python
-def crossed(polarisation):
-    left, right = (plane_wave(screen, omega, angle, polarisation=polarisation) for angle in (np.pi / 4, -np.pi / 4))
-    return (left + right).intensity()
+s = np.sqrt(0.5)
 
-np.ptp(crossed((0, 1)))                                  # 2.0: both along y, full fringes
-np.ptp(crossed((1, 0)))                                  # 0.0: perpendicular, no fringes at all
+def crossed(e1, e2):
+    return (plane_wave(screen, omega, (s, 0, s), e1) + plane_wave(screen, omega, (-s, 0, s), e2)).intensity()
+
+np.ptp(crossed((0, 1, 0), (0, 1, 0)))                    # 2.0: parallel, full fringes
+np.ptp(crossed((s, 0, -s), (s, 0, s)))                   # 0.0: perpendicular, no fringes at all
 ```
 
 ---

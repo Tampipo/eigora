@@ -73,18 +73,8 @@ class Field:
         return Field(self.values + other.values, self.grid, self.omega)
 
 
-# Circular polarisations, named as in optics: LEFT turns counterclockwise for
-# an observer who receives the light.
-LEFT = (1 / np.sqrt(2), 1j / np.sqrt(2))
-RIGHT = (1 / np.sqrt(2), -1j / np.sqrt(2))
-
-
 def plane_wave(
-    grid: GridND,
-    omega: float,
-    angle: float = 0.0,
-    azimuth: float = 0.0,
-    polarisation: "tuple[complex, complex] | None" = None,
+    grid: GridND, omega: float, direction: ArrayLike = (0, 0, 1), polarisation: "ArrayLike | None" = None
 ) -> Field:
     """
     Wave travelling in any direction. Add several with `+`.
@@ -95,30 +85,24 @@ def plane_wave(
     ----------
     grid : GridND
     omega : float
-    angle : float
-        Between the direction and z.
-    azimuth : float
-        Side to which the wave is tilted: 0 towards x, pi/2 towards y.
-    polarisation : (a, b), optional
-        Complex amplitudes of the electric field along the two unit vectors
-        perpendicular to the direction: the one in the plane of z and the
-        direction, then the one perpendicular to z. For an azimuth of 0 they are
-        (cos angle, 0, -sin angle) and y.
+    direction : (u_x, u_y, u_z)
+        Vector of length 1.
+    polarisation : (e_x, e_y, e_z), optional
+        Electric field at the origin, complex, perpendicular to the direction.
 
     Notes
     -----
-    The magnetic field is the direction crossed with E: the same wave, with
-    polarisation (-b, a).
+    The magnetic field is the same wave, with polarisation
+    `np.cross(direction, polarisation)`.
     """
-    x, y, z = space_coordinates(grid)
-    cos, sin = np.cos(angle), np.sin(angle)
-    cos_az, sin_az = np.cos(azimuth), np.sin(azimuth)
-    phase = omega * (sin * cos_az * x + sin * sin_az * y + cos * z)
-    wave = np.exp(1j * phase) * np.ones(grid.shape)
+    if not np.isclose(np.linalg.norm(direction), 1):
+        raise ValueError(f"direction must have length 1, got {direction}")
+    path = sum(u * r for u, r in zip(direction, space_coordinates(grid), strict=True))
+    wave = np.exp(1j * omega * path) * np.ones(grid.shape)
     if polarisation is not None:
-        a, b = polarisation
-        amplitude = [a * cos * cos_az - b * sin_az, a * cos * sin_az + b * cos_az, -a * sin]
-        wave = np.multiply.outer(amplitude, wave)
+        if abs(np.dot(direction, polarisation)) > 1e-6 * np.linalg.norm(polarisation):
+            raise ValueError(f"polarisation {polarisation} must be perpendicular to the direction {direction}")
+        wave = np.multiply.outer(polarisation, wave)
     return Field(wave, grid, omega)
 
 
@@ -130,4 +114,4 @@ def space_coordinates(grid: GridND) -> tuple[ArrayLike, ArrayLike, ArrayLike]:
     return tuple(named.get(name, 0.0) for name in ("x", "y", "z"))
 
 
-__all__ = ["Field", "LEFT", "RIGHT", "plane_wave"]
+__all__ = ["Field", "plane_wave"]

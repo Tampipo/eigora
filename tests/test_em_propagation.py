@@ -46,10 +46,10 @@ def error(approximate: Field, exact: Field) -> float:
 # -- plane waves and spectrum ------------------------------------------------
 
 
-def test_a_plane_wave_travels_along_its_angle():
+def test_a_plane_wave_travels_along_its_direction():
     grid = GridND.uniform([(-1, 1), (0, 2)], (21, 31), names=["x", "z"])
     x, z = grid.coordinates()
-    wave = plane_wave(grid, K, angle=0.3)
+    wave = plane_wave(grid, K, (np.sin(0.3), 0, np.cos(0.3)))
     np.testing.assert_allclose(wave.values, np.exp(1j * K * (np.sin(0.3) * x + np.cos(0.3) * z)))
 
 
@@ -61,7 +61,7 @@ def test_the_spectrum_of_a_slit_is_a_sinc():
 
 def test_tilting_the_wave_shifts_the_spectrum():
     alpha = np.linspace(-K, K, 101)
-    behind = Slit(width=3.0).transmit(plane_wave(SCREEN, K, angle=0.4))
+    behind = Slit(width=3.0).transmit(plane_wave(SCREEN, K, (np.sin(0.4), 0, np.cos(0.4))))
     expected = 3 * sinc((alpha - K * np.sin(0.4)) * 1.5)
     np.testing.assert_allclose(angular_spectrum(behind, alpha), expected, atol=2e-3)
 
