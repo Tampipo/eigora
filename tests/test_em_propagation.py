@@ -182,6 +182,24 @@ def test_fresnel_needs_small_angles():
     assert wide < 0.01 < 0.1 < narrow
 
 
+def test_fraunhofer_is_the_fourier_transform_read_at_k_x_over_z():
+    # Off-centre window and different axes: the phases have to follow.
+    grid = GridND((Axis(-2, 5, 60, "x"), Axis(-3, 1, 41, "y")))
+    x, y = grid.coordinates()
+    start = Field(gaussian(x, 1.0, 0.8) * gaussian(y, -0.5, 0.6) * np.exp(1j * x), grid, 2 * np.pi)
+    z = 30.0
+    spectrum = angular_spectrum(start, *(start.omega * axis.values / z for axis in grid.axes))
+    parabola = np.exp(1j * start.omega * (z + (x**2 + y**2) / (2 * z)))
+    np.testing.assert_allclose(fraunhofer(start, z).values, spectrum * parabola / (1j * z), atol=1e-10)
+
+
+def test_fraunhofer_shows_no_copies_of_the_pattern_close_to_the_slit():
+    # A sampled field repeats its spectrum every 2 pi / dx: here, every 2 along x.
+    grid = GridND.line(-8.0, 8.0, 321, name="x")
+    close = np.abs(fraunhofer(Slit(width=1.0).transmit(plane_wave(grid, K)), 0.1).values)
+    assert close[np.abs(grid.x) > 1].max() < 0.1 * close.max()
+
+
 def test_fraunhofer_needs_a_distance_beyond_l_squared_over_lambda():
     grid = GridND.line(-60.0, 60.0, 3001, name="x")
     behind = Slit(width=3.0).transmit(plane_wave(grid, K))  # L^2 / lambda = 9

@@ -20,6 +20,7 @@ from collections.abc import Callable
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy.signal import czt
 from scipy.special import hankel1
 
 from eigora.em.fields import Field
@@ -121,8 +122,18 @@ def fraunhofer(field: Field, distance: float) -> Field:
     _check_plane(grid)
     if distance <= 0:
         raise ValueError(f"distance must be positive, got {distance}")
-    spectrum = angular_spectrum(field, *(k * axis.values / distance for axis in grid.axes))
-    r_squared = sum(x**2 for x in grid.coordinates(sparse=True))
+    coordinates = grid.coordinates(sparse=True)
+    spectrum = field.values
+    for i, (axis, x) in enumerate(zip(grid.axes, coordinates), start=spectrum.ndim - grid.ndim):
+        # Same sum as angular_spectrum, done with FFTs because alpha is evenly spaced:
+        # with x' = x_min + n dx, exp(-i alpha x') = exp(-i alpha x_min) (a w^-j)^-n.
+        step = k * axis.spacing / distance
+        a, w = np.exp(1j * step * axis.min), np.exp(-1j * step * axis.spacing)
+        start = np.exp(-1j * k * x * axis.min / distance)
+        # Past pi / dx the samples know nothing of the field, and the sum repeats itself.
+        known = np.abs(k * x / distance) <= np.pi / axis.spacing
+        spectrum = czt(spectrum, w=w, a=a, axis=i) * start * known * axis.spacing
+    r_squared = sum(x**2 for x in coordinates)
     spreading = (k / (2j * np.pi * distance)) ** (grid.ndim / 2)
     return Field(spreading * np.exp(1j * k * (distance + r_squared / (2 * distance))) * spectrum, grid, k)
 
