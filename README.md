@@ -101,7 +101,7 @@ src/eigora/
     observables.py  scattering.py  system.py
     discrete/             # finite-dimensional Hilbert spaces
   em/
-    fields.py  propagation.py  apertures.py  optics.py
+    fields.py  propagation.py  apertures.py  optics.py  sources.py
 ```
 
 Each sub-package re-exports its public names, so `from eigora.qm.potentials import HarmonicWell` and `from eigora.qm.discrete import Hamiltonian` work without reaching into the concrete module.

@@ -181,3 +181,57 @@ Two limits to keep in mind:
 
 - Benches use the Fresnel approximation, for which a thin lens is perfect and E_z negligible. They show diffraction and blur, not the aberrations of a real lens far from the axis.
 - The grid must follow the phase of the lens, which turns faster away from the axis. `Lens` says so when the samples are too far apart.
+
+---
+
+## Sources
+
+Everything above starts from a wave known on a plane. Here the wave comes from known currents: any number of small elements **j** dV, placed and oriented freely. A dipole is one element, an antenna or an array is many.
+
+| Name | Description |
+|---|---|
+| `Currents(positions, elements, omega)` | the elements, two arrays of shape `(n, 3)`; combine with `+` |
+| `Currents.from_density(field)` | samples of a density **j** on a grid: a volume, a sheet or a wire |
+| `dipole(moment, omega, position)` | a single element, −iω**p** |
+
+| Method | Returns |
+|---|---|
+| `fields(grid)` | exact **E** and **B**, as two `Field` |
+| `fields_at(x, y, z)` | the same at any points, as two arrays |
+| `far_field(direction)` | the amplitude **F** in **E** = **F** e^{ikr}/r, the Fourier transform of the currents |
+| `dipole_approximation()` | the source replaced by a single dipole, to use as any other source |
+
+```python
+from eigora.em import Currents, dipole
+
+region = GridND.uniform([(-4, 4), (-4, 4)], 200, names=["x", "z"])
+electric, magnetic = dipole((0, 0, 1), omega).fields(region)
+
+theta = np.radians([0, 45, 90])                          # directions from z, towards x
+u = np.stack([np.sin(theta), 0 * theta, np.cos(theta)])
+F = dipole((0, 0, 1), omega).far_field(u)
+np.linalg.norm(F, axis=0)                                # [0, 2.22, 3.14]: sin θ, nothing along the axis
+```
+
+Give the antennas of an array the phases of a plane wave, and they send it that way:
+
+```python
+x = 0.5 * np.arange(8)
+target = np.radians(30)
+phases = np.exp(1j * omega * np.sin(target) * x)
+array = Currents(np.stack([x, 0 * x, 0 * x], axis=1), np.multiply.outer(phases, [0, 1, 0]), omega)
+
+np.linalg.norm(array.far_field((0.5, 0, np.sqrt(0.75))))  # 4.0 at 30°, eight times one antenna
+np.linalg.norm(array.far_field((0, 0, 1)))               # 0.0 straight ahead
+```
+
+The two approximations are independent, L being the size of the source:
+
+| | exact in r | far away: r ≫ λ, r ≫ L, r ≫ L²/λ |
+|---|---|---|
+| **whole source** | `source.fields(grid)` | `source.far_field(u)` |
+| **small source, L ≪ λ** | `source.dipole_approximation().fields(grid)` | `source.dipole_approximation().far_field(u)` |
+
+The dipole approximation does not improve with distance. For a straight wire with a uniform current, the field is wrong by 0.5% at L = λ/10 and by 12% at L = λ/2.
+
+The time taken grows as the number of elements times the number of points. For a wave known on a plane, `propagate` is much faster.

@@ -11,6 +11,7 @@ from eigora.em.propagation import (
 )
 from eigora.em.apertures import Aperture, Slit, Slits, Stop
 from eigora.em.optics import Image, Lens, OpticalBench
+from eigora.em.sources import Currents, dipole
 
 __all__ = [
     "Field",
@@ -28,4 +29,6 @@ __all__ = [
     "Lens",
     "OpticalBench",
     "Image",
+    "Currents",
+    "dipole",
 ]
