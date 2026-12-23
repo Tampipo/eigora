@@ -16,6 +16,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     name: Run tests
+    # Each change is tested once: on its pull request, or here when it is pushed
+    # straight to main. Merges and releases only carry what already passed.
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && !startsWith(github.event.head_commit.message, 'Merge pull request ') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
