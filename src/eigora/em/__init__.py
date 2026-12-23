@@ -3,7 +3,8 @@
 
 from eigora.em.fields import Field, plane_wave
 from eigora.em.propagation import angular_spectrum, fraunhofer, fresnel, propagate
-from eigora.em.apertures import Aperture, Slit, Slits
+from eigora.em.apertures import Aperture, Slit, Slits, Stop
+from eigora.em.optics import Lens
 
 __all__ = [
     "Field",
@@ -15,4 +16,6 @@ __all__ = [
     "Aperture",
     "Slit",
     "Slits",
+    "Stop",
+    "Lens",
 ]

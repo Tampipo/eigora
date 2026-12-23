@@ -82,3 +82,14 @@ theta = np.radians([0.0, 15.0, 30.0])
 pair = Slits(n=2, width=0.5, spacing=2.0).transmit(plane_wave(screen, omega))
 np.abs(angular_spectrum(pair, omega * np.sin(theta)))    # [1.00, 0.05, 0.90]
 ```
+
+---
+
+## Lenses
+
+| Class | Description | Key parameters |
+|---|---|---|
+| `Stop` | Round opening centred on the axis | `diameter` |
+| `Lens` | Thin lens, phase e^{−ik(x² + y²)/2f} | `focal` (negative if diverging), `diameter` |
+
+The grid must follow the phase of the lens, which turns faster away from the axis. `Lens` says so when the samples are too far apart.

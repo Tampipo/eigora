@@ -61,12 +61,8 @@ class Slits(Aperture):
 
     def transmission(self, grid: GridND) -> NDArray[np.float64]:
         x = grid.coordinates()[grid.names.index("x")]
-        # Fraction of each sample that is open, so that the width is not rounded
-        # to a whole number of samples.
         dx = grid.axis("x").spacing
-        return sum(
-            np.clip((self.width / 2 - np.abs(x - centre)) / dx + 0.5, 0, 1) for centre in self.centres
-        )
+        return sum(_open_part(self.width / 2 - np.abs(x - centre), dx) for centre in self.centres)
 
 
 class Slit(Slits):
@@ -76,4 +72,25 @@ class Slit(Slits):
         super().__init__(n=1, width=width, spacing=width, x0=x0)
 
 
-__all__ = ["Aperture", "Slits", "Slit"]
+class Stop(Aperture):
+    """Round opening centred on the axis. On a grid with x alone, it is a slit."""
+
+    def __init__(self, diameter: float) -> None:
+        if diameter <= 0:
+            raise ValueError(f"diameter must be positive, got {diameter}")
+        self.diameter = diameter
+
+    def transmission(self, grid: GridND) -> NDArray[np.float64]:
+        r = np.sqrt(sum(x**2 for x in grid.coordinates()))
+        return _open_part(self.diameter / 2 - r, max(grid.spacing))
+
+
+def _open_part(depth: NDArray[np.float64], spacing: float) -> NDArray[np.float64]:
+    """
+    Fraction of each sample that is open, `depth` being its distance inside the
+    edge. Without it a width would be rounded to a whole number of samples.
+    """
+    return np.clip(depth / spacing + 0.5, 0, 1)
+
+
+__all__ = ["Aperture", "Slits", "Slit", "Stop"]
