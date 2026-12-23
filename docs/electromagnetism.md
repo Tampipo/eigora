@@ -85,11 +85,38 @@ np.abs(angular_spectrum(pair, omega * np.sin(theta)))    # [1.00, 0.05, 0.90]
 
 ---
 
-## Lenses
+## Lenses and optical benches
 
 | Class | Description | Key parameters |
 |---|---|---|
 | `Stop` | Round opening centred on the axis | `diameter` |
 | `Lens` | Thin lens, phase e^{−ik(x² + y²)/2f} | `focal` (negative if diverging), `diameter` |
+| `OpticalBench` | Elements in order along z, lit from the plane z = 0 | list of `(position, element)` |
 
-The grid must follow the phase of the lens, which turns faster away from the axis. `Lens` says so when the samples are too far apart.
+Rays say where the image is and how large, waves say what it looks like:
+
+```python
+from eigora.em import Lens, OpticalBench, Stop
+
+screen = GridND.line(-300.0, 300.0, 3001, name="x")
+wave = Slits(n=2, width=6.0, spacing=20.0).transmit(plane_wave(screen, omega))
+
+bench = OpticalBench([(750.0, Lens(500.0))])
+image = bench.image()                                    # position 2250, magnification -2
+bench.trace(10.0, [-0.02, 0.0, 0.02], image.position)    # [-20, -20, -20]
+sharp = bench.propagate(wave, image.position)            # the image itself
+blurred = bench.propagate(wave, 1500.0)                  # in front of it
+```
+
+An aperture in the middle of the bench filters the image. In the 4f arrangement, two lenses 2f apart, the plane between them holds the Fourier transform of the object:
+
+```python
+f = 500.0
+low_pass = OpticalBench([(f, Lens(f)), (2 * f, Stop(20.0)), (3 * f, Lens(f))])
+smooth = low_pass.propagate(wave, 4 * f)                 # fine detail removed
+```
+
+Two limits to keep in mind:
+
+- Benches use the Fresnel approximation, for which a thin lens is perfect. They show diffraction and blur, not the aberrations of a real lens far from the axis.
+- The grid must follow the phase of the lens, which turns faster away from the axis. `Lens` says so when the samples are too far apart.

@@ -4,7 +4,7 @@
 from eigora.em.fields import Field, plane_wave
 from eigora.em.propagation import angular_spectrum, fraunhofer, fresnel, propagate
 from eigora.em.apertures import Aperture, Slit, Slits, Stop
-from eigora.em.optics import Lens
+from eigora.em.optics import Image, Lens, OpticalBench
 
 __all__ = [
     "Field",
@@ -18,4 +18,6 @@ __all__ = [
     "Slits",
     "Stop",
     "Lens",
+    "OpticalBench",
+    "Image",
 ]
