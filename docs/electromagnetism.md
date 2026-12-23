@@ -65,6 +65,25 @@ np.ptp(crossed((0, 1, 0), (0, 1, 0)))                    # 2.0: parallel, full f
 np.ptp(crossed((s, 0, -s), (s, 0, s)))                   # 0.0: perpendicular, no fringes at all
 ```
 
+Two elements change the polarisation of light travelling along z. Like slits and lenses, they have `transmit` and stand on an `OpticalBench`. Angles go from x towards y.
+
+| Class | Description | Key parameters |
+|---|---|---|
+| `Polariser` | keeps the part of **E** along its axis | `angle` |
+| `WavePlate` | delays the part of **E** perpendicular to its fast axis | `delay`: π/2 for a quarter-wave plate, π for a half-wave one; `angle` |
+
+```python
+from eigora.em import Polariser, WavePlate
+
+straight = plane_wave(screen, omega, polarisation=(1, 0, 0))
+dark = Polariser(np.pi / 2).transmit(straight)
+bright = Polariser(np.pi / 2).transmit(Polariser(np.pi / 4).transmit(straight))
+dark.intensity()[0], bright.intensity()[0]               # 0.0, 0.125: a third polariser brings light back
+
+left = WavePlate(np.pi / 2, -np.pi / 4).transmit(straight)
+left.values[1, 0] / left.values[0, 0]                    # 1j: left circular
+```
+
 ---
 
 ## Propagation
@@ -198,6 +217,7 @@ Everything above starts from a wave known on a plane. Here the wave comes from k
 |---|---|
 | `fields(grid)` | exact **E** and **B**, as two `Field` |
 | `fields_at(x, y, z)` | the same at any points, as two arrays |
+| `potential(grid)`, `potential_at(x, y, z)` | the vector potential **A**: **B** = curl **A**, and **E** = −∂**A**/∂t − ∇V |
 | `far_field(direction)` | the amplitude **F** in **E** = **F** e^{ikr}/r, the Fourier transform of the currents |
 | `dipole_approximation()` | the source replaced by a single dipole, to use as any other source |
 

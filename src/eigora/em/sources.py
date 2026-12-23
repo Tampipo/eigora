@@ -9,6 +9,7 @@ however they point, and the field is the sum of what each one sends. No directio
 is special, unlike in `propagation`.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -98,14 +99,8 @@ class Currents:
         """
         k = self.omega
         points = np.stack(np.broadcast_arrays(x, y, z)).astype(float)
-        flat = points.reshape(3, 1, -1)
-        electric, magnetic = np.zeros((2, 3, flat.shape[-1]), dtype=complex)
-        # Many pairs at once for speed, but not all of them, for memory.
-        n = len(self.positions)
-        for some in np.array_split(np.arange(n), min(n, 1 + n * flat.shape[-1] // 100_000)):
-            element = self.elements[some].T[..., None]
-            gap = flat - self.positions[some].T[..., None]
-            r = np.sqrt(np.sum(gap**2, axis=0))
+        electric, magnetic = np.zeros((2, 3, points[0].size), dtype=complex)
+        for element, gap, r in self._pairs(points):
             with np.errstate(divide="ignore", invalid="ignore"):
                 direction, wave = gap / r, np.exp(1j * k * r) / (4 * np.pi * r)
                 near = 1j / (k * r)  # small beyond a wavelength
@@ -117,6 +112,38 @@ class Currents:
                 )
                 magnetic += np.sum(1j * k * wave * (1 + near) * across, axis=1)
         return electric.reshape(points.shape), magnetic.reshape(points.shape)
+
+    def potential(self, grid: GridND) -> Field:
+        """Exact vector potential A on a grid."""
+        return Field(
+            self.potential_at(*np.broadcast_arrays(*space_coordinates(grid))), grid, self.omega
+        )
+
+    def potential_at(self, x: ArrayLike, y: ArrayLike, z: ArrayLike) -> NDArray[np.complex128]:
+        """
+        Exact vector potential at any points, x, y and z components first.
+
+        In the Lorenz gauge, where each element adds its own j dV exp(ikR) / 4 pi R:
+        A points like the currents. E is -dA/dt less the gradient of the potential V
+        of the charges, given by div A = i omega V.
+        """
+        points = np.stack(np.broadcast_arrays(x, y, z)).astype(float)
+        total = np.zeros((3, points[0].size), dtype=complex)
+        for element, _, r in self._pairs(points):
+            with np.errstate(divide="ignore", invalid="ignore"):
+                total += np.sum(np.exp(1j * self.omega * r) / (4 * np.pi * r) * element, axis=1)
+        return total.reshape(points.shape)
+
+    def _pairs(self, points: NDArray[np.float64]) -> Iterator[tuple[NDArray, NDArray, NDArray]]:
+        """
+        Elements, vectors from them to every point, and distances. The elements come
+        in groups: many pairs at once for speed, but not all of them, for memory.
+        """
+        flat = points.reshape(3, 1, -1)
+        n = len(self.positions)
+        for some in np.array_split(np.arange(n), min(n, 1 + n * flat.shape[-1] // 100_000)):
+            gap = flat - self.positions[some].T[..., None]
+            yield self.elements[some].T[..., None], gap, np.sqrt(np.sum(gap**2, axis=0))
 
     def far_field(self, direction: ArrayLike) -> NDArray[np.complex128]:
         """

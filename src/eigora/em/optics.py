@@ -15,6 +15,7 @@ from numpy.typing import ArrayLike, NDArray
 
 from eigora.em.apertures import Aperture, Stop
 from eigora.em.fields import Field
+from eigora.em.polarisation import Polariser, WavePlate
 from eigora.em.propagation import fresnel
 from eigora.grids import Axis, GridND
 
@@ -75,7 +76,7 @@ class OpticalBench:
     Parameters
     ----------
     elements : list of (position, element)
-        Lenses and apertures, in the order light meets them.
+        Lenses, apertures, polarisers and plates, in the order light meets them.
 
     Example
     -------
@@ -84,7 +85,7 @@ class OpticalBench:
     Image(position=225.0, magnification=-2.0)
     """
 
-    def __init__(self, elements: "Sequence[tuple[float, Lens | Aperture]]") -> None:
+    def __init__(self, elements: "Sequence[tuple[float, Lens | Aperture | Polariser | WavePlate]]") -> None:
         positions = [position for position, _ in elements]
         if positions != sorted(positions) or min(positions, default=0) < 0:
             raise ValueError(f"elements must be in order along z, from z = 0, got {positions}")

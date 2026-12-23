@@ -219,3 +219,35 @@ def test_a_density_is_a_vector():
 def test_directions_must_be_unit_vectors():
     with pytest.raises(ValueError, match="length 1"):
         ANYTHING.far_field((1, 0, 1))
+
+
+# -- vector potential --------------------------------------------------------
+
+
+@pytest.mark.parametrize("distance", [0.5, 4.0])
+def test_both_fields_come_from_the_vector_potential(distance):
+    h = 0.005
+    r = np.meshgrid(*[np.arange(-2, 3) * h + c for c in (distance, -0.3, 0.2)], indexing="ij")
+    e, b = ANYTHING.fields_at(*r)
+    a = ANYTHING.potential_at(*r)
+
+    def d(v, axis):
+        return np.gradient(v, h, axis=axis)
+
+    curl = np.array([d(a[2], 1) - d(a[1], 2), d(a[0], 2) - d(a[2], 0), d(a[1], 0) - d(a[0], 1)])
+    # The charges of the source give V, from div A = i omega V.
+    v = sum(d(a[i], i) for i in range(3)) / (1j * K)
+    changing = 1j * K * a - np.array([d(v, i) for i in range(3)])
+
+    centre = (slice(None), 2, 2, 2)
+    size = np.abs(e).max()
+    np.testing.assert_allclose(curl[centre], b[centre], atol=5e-3 * size)
+    np.testing.assert_allclose(changing[centre], e[centre], atol=5e-3 * size)
+
+
+def test_the_potential_on_a_grid_is_the_one_at_its_points():
+    plane = GridND.uniform([(1, 2), (-1, 1)], 5, names=["x", "z"])
+    x, z = plane.coordinates()
+    on_grid = ANYTHING.potential(plane)
+    np.testing.assert_allclose(on_grid.values, ANYTHING.potential_at(x, 0, z))
+    assert (on_grid.grid, on_grid.omega) == (plane, K)
