@@ -15,6 +15,7 @@ from eigora.functions import gaussian, sinc, heaviside
 from eigora.spherical_harmonics import spherical_harmonic
 from eigora import qm
 from eigora import statphys
+from eigora import em
 
 
 
@@ -35,4 +36,5 @@ __all__ = [
     "spherical_harmonic",
     "qm",
     "statphys",
+    "em",
 ]
