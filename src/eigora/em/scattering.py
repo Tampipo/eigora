@@ -54,6 +54,29 @@ def scatter(
     return Currents(positions, -1j * omega * moments, omega)
 
 
+def structure_factor(
+    q: ArrayLike, positions: ArrayLike, weights: ArrayLike = 1.0
+) -> NDArray[np.complex128]:
+    """
+    Sum of weight * exp(-i q.r) over objects at r: how their waves interfere.
+
+    q = k_d - k_i goes from the wave vector of the incoming wave to the one of the
+    wave received. The far field of `scatter` is this sum times that of one object at
+    the origin. In a crystal, |S| peaks when q is a vector of the reciprocal lattice.
+
+    Parameters
+    ----------
+    q : array (3, ...)
+        x, y and z components first.
+    positions : array (n, 3)
+    weights : complex, or one per object
+        How strongly each object scatters, next to the others.
+    """
+    positions = np.asarray(positions, dtype=float)
+    phases = np.exp(-1j * np.tensordot(positions, np.asarray(q, dtype=float), axes=1))
+    return np.tensordot(np.broadcast_to(weights, len(positions)), phases, axes=1)
+
+
 def bound_electron(
     omega: ArrayLike, resonance: float, damping: float = 0.0, strength: float = 1.0
 ) -> NDArray[np.complex128]:
@@ -68,4 +91,4 @@ def bound_electron(
     return strength / (resonance**2 - np.square(omega) - 1j * damping * np.asarray(omega))
 
 
-__all__ = ["bound_electron", "scatter"]
+__all__ = ["bound_electron", "scatter", "structure_factor"]

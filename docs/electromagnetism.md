@@ -265,10 +265,11 @@ An object much smaller than the wavelength becomes a dipole **p** = α**E** when
 | Function | Description |
 |---|---|
 | `scatter(positions, polarisability, omega, direction, polarisation)` | dipoles induced by a plane wave in any number of objects |
+| `structure_factor(q, positions, weights)` | S(**q**), the sum of e^{−i**q**·**r**} over the objects: how their waves interfere, whatever each object is |
 | `bound_electron(omega, resonance, damping, strength)` | polarisability α(ω) of an electron held by a spring, strength = q²/ε₀m |
 
 ```python
-from eigora.em import bound_electron, scatter
+from eigora.em import bound_electron, scatter, structure_factor
 
 drop = scatter([(0, 0, 0)], 0.01, omega)                 # light along z, E along x
 total = plane_wave(region, omega, polarisation=(1, 0, 0)) + drop.fields(region)[0]
@@ -279,7 +280,7 @@ np.sum(np.abs(drop.far_field((1, 0, 0))) ** 2)           # 0.0: nothing along E
 
 The electron has three regimes: ω⁴ far below resonance (Rayleigh, the blue sky), constant far above (Thomson, X rays), and a peak limited by the damping in between.
 
-With many objects, the waves they send interfere, and the far field is the Fourier transform of their positions at **q** = **k**_d − **k**_i. A crystal gives sharp Bragg peaks, a disordered cloud does not:
+With many objects, the waves they send interfere, and the far field is the Fourier transform of their positions at **q** = **k**_d − **k**_i, the structure factor. A crystal gives sharp Bragg peaks, a disordered cloud does not:
 
 ```python
 cell = GridND.cube(1.25 * 2.5, 6)                        # 6 × 6 × 6 atoms, 1.25 wavelength apart
@@ -287,6 +288,9 @@ crystal = np.stack([c.ravel() for c in cell.coordinates()], axis=1)
 s, c = 0.4, np.sqrt(0.84)                                # Bragg: 2 × 1.25 × s = 1 wavelength
 peak = scatter(crystal, 0.01, omega, (-s, 0, c), (0, 1, 0)).far_field((s, 0, c))
 np.linalg.norm(peak) / np.linalg.norm(drop.far_field((0, 0, 1)))   # 216: every atom in phase
+
+q = omega * (np.array([s, 0, c]) - np.array([-s, 0, c]))     # 2π/1.25 along x: a vector of the reciprocal lattice
+abs(structure_factor(q, crystal))                        # 216
 ```
 
 Two limits to keep in mind:

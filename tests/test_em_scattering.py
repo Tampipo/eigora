@@ -4,7 +4,7 @@
 import numpy as np
 import pytest
 
-from eigora.em import Currents, bound_electron, scatter
+from eigora.em import Currents, bound_electron, scatter, structure_factor
 from eigora.grids import GridND
 
 K = 2 * np.pi  # wavelength 1
@@ -91,6 +91,26 @@ def test_a_crystal_diffracts_where_bragg_says():
         half_phase = K * spacing * np.sin(angle)
         planes = abs(np.sin(n * half_phase) / np.sin(half_phase))
         assert reflected(angle) == pytest.approx(n**2 * planes * one)
+
+
+def test_the_structure_factor_gives_the_far_field_of_any_arrangement():
+    positions = np.random.default_rng(2).uniform(-2, 2, (9, 3))
+    weights = np.arange(1, 10)
+    wave = scatter(positions, 0.01 * weights, K, INCOMING, ALONG_Y)
+    theta = np.linspace(-3, 3, 7)
+    directions = np.stack([np.sin(theta), 0 * theta, np.cos(theta)])
+    q = K * (directions - INCOMING[:, None])
+    expected = 0.01 * K**2 / (4 * np.pi) * structure_factor(q, positions, weights)
+    np.testing.assert_allclose(wave.far_field(directions)[1], expected)
+
+
+def test_an_atom_at_the_centre_of_the_cell_puts_out_every_other_spot():
+    a, n = 1.3, 4
+    corners = np.stack([c.ravel() for c in GridND.cube(a * (n - 1) / 2, n).coordinates()], axis=1)
+    centred = np.concatenate([corners, corners + a / 2])
+    spots = 2 * np.pi / a * np.array([(1, 0, 0), (1, 1, 0), (1, 1, 1), (2, 0, 0)]).T
+    np.testing.assert_allclose(np.abs(structure_factor(spots, corners)), n**3)
+    np.testing.assert_allclose(np.abs(structure_factor(spots, centred)), [0, 2 * n**3, 0, 2 * n**3], atol=1e-9)
 
 
 def test_each_scatterer_may_have_its_own_polarisability():

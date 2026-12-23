@@ -13,7 +13,7 @@ from eigora.em.apertures import Aperture, Slit, Slits, Stop
 from eigora.em.optics import Image, Lens, OpticalBench
 from eigora.em.polarisation import Polariser, WavePlate
 from eigora.em.sources import Currents, dipole
-from eigora.em.scattering import bound_electron, scatter
+from eigora.em.scattering import bound_electron, scatter, structure_factor
 
 __all__ = [
     "Field",
@@ -37,4 +37,5 @@ __all__ = [
     "dipole",
     "bound_electron",
     "scatter",
+    "structure_factor",
 ]
