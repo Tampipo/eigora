@@ -30,6 +30,47 @@ A grid's axis names say which coordinates it covers. Any of x, y, z it leaves ou
 
 ---
 
+## Plane waves and polarisation
+
+A plane wave goes in any direction **u**, set by `angle`, measured from z, and `azimuth`, the side it leans to: 0 towards x, π/2 towards y.
+
+Light is a vector wave: **E** and **B** are perpendicular to **u** and to each other, with **B** = **u** × **E**. Give `plane_wave` a polarisation (a, b) and its values gain a first axis for the x, y and z components:
+
+**E** = (a **e**₁ + b **e**₂) e^{i**k**·**r**}, where **e**₁ is in the plane of z and **u**, and **e**₂ is perpendicular to z. With no azimuth, **e**₁ = (cos θ, 0, −sin θ) and **e**₂ = **e**_y.
+
+| Polarisation | (a, b) |
+|---|---|
+| Linear | same phase, up to a sign: `(1, 0)`, `(0.6, 0.8)` |
+| Left circular, right circular | `LEFT` = (1, i)/√2, `RIGHT` = (1, −i)/√2 |
+| Elliptic | anything else |
+
+Left means counterclockwise for the observer who receives the light.
+
+```python
+from eigora.em import LEFT
+
+line = GridND.line(0.0, 3.0, 301, name="z")
+a, b = LEFT
+electric = plane_wave(line, omega, polarisation=(a, b))
+magnetic = plane_wave(line, omega, polarisation=(-b, a))
+
+electric.values.shape                                    # (3, 301)
+np.linalg.norm(electric.at(0.1), axis=0)                 # 0.707 everywhere: E turns, its length stays
+```
+
+Waves add with `+`, and their fields interfere only as far as they are parallel. Two waves crossing at a right angle:
+
+```python
+def crossed(polarisation):
+    left, right = (plane_wave(screen, omega, angle, polarisation=polarisation) for angle in (np.pi / 4, -np.pi / 4))
+    return (left + right).intensity()
+
+np.ptp(crossed((0, 1)))                                  # 2.0: both along y, full fringes
+np.ptp(crossed((1, 0)))                                  # 0.0: perpendicular, no fringes at all
+```
+
+---
+
 ## Propagation
 
 A wave in vacuum is a sum of plane waves e^{i(αx + βy + γz)}, with γ² = k² − α² − β². Its values on one plane give the amplitude of each, by a Fourier transform, and so the field everywhere after that plane.
